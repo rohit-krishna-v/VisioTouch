@@ -92,7 +92,64 @@ def tokens_to_patterns(tokens):
     return [t['pattern'] for t in tokens]
 
 
-def simple_summary(text, sentence_count=3):
-    import re
-    sentences = re.split(r'(?<=[.!?])\s+', text.strip())
-    return '. '.join(sentences[:sentence_count]) + '.'
+_summarizer = None
+
+def ai_summary(text):
+    global _summarizer
+    if not text.strip():
+        return ""
+    
+    if _summarizer is None:
+        try:
+            from transformers import pipeline
+            print("Loading AI Summary model...")
+            # Using a smaller model for speed and efficiency
+            _summarizer = pipeline("summarization", model="sshleifer/distilbart-cnn-12-6")
+            print("AI Summary model loaded.")
+        except Exception as e:
+            print(f"Error loading summarizer: {e}")
+            # Fallback to simple summary if AI fails
+            import re
+            sentences = re.split(r'(?<=[.!?])\s+', text.strip())
+            return '. '.join(sentences[:3]) + '.'
+            
+    try:
+        # Prevent huge CPU overload and out-of-context length crashes
+        # by evaluating only the first section of very large documents.
+        safe_text = text[:4000]
+        
+        # Dynamically set max_length based on input text length
+        input_len = len(safe_text.split())
+        # Make sure input is long enough for summarization
+        if input_len < 20:
+            return safe_text
+            
+        max_len = min(130, max(20, int(input_len * 0.6)))
+        min_len = min(10, int(input_len * 0.2))
+        
+        summary = _summarizer(safe_text, max_length=max_len, min_length=min_len, do_sample=False, truncation=True)
+        return summary[0]['summary_text']
+    except Exception as e:
+        print(f"Error during AI summarization: {e}")
+        # Fallback to simple summary
+        import re
+        sentences = re.split(r'(?<=[.!?])\s+', text.strip())
+        return '. '.join(sentences[:3]) + '.'
+
+def patterns_to_unicode(patterns):
+    """
+    Convert a list of 6-bit '100100' patterns into Unicode Braille characters.
+    """
+    result = []
+    for p in patterns:
+        if len(p) != 6:
+            continue
+        code = 0x2800
+        if p[0] == '1': code += 1   # Dot 1
+        if p[1] == '1': code += 2   # Dot 2
+        if p[2] == '1': code += 4   # Dot 3
+        if p[3] == '1': code += 8   # Dot 4
+        if p[4] == '1': code += 16  # Dot 5
+        if p[5] == '1': code += 32  # Dot 6
+        result.append(chr(code))
+    return "".join(result)

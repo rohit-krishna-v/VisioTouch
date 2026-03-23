@@ -7,7 +7,7 @@
 //    3. Renders the dot cells from those tokens
 // ─────────────────────────────────────────────────────────────────
 
-const SERVER = 'http://192.168.31.78:5000'; // ← change to your laptop IP
+const SERVER = 'http://127.0.0.1:5000'; // ← change to your laptop IP
 
 // ── State ─────────────────────────────────────────────────────────
 let tokens = [];   // [{char, pattern, label, type}, ...]
@@ -176,6 +176,7 @@ function showDisplay(data) {
     document.getElementById('displayCard').style.display = 'block';
     document.getElementById('summarizeBtn').disabled = false;
     document.getElementById('speakBtn').disabled = false;
+    document.getElementById('downloadBtn').disabled = false;
 
     if (data.full_text) {
         fullText = data.full_text;
@@ -236,6 +237,36 @@ async function convertText() {
             ' — make sure Python server is running on the same WiFi.',
             'err'
         );
+    }
+}
+
+async function downloadBraille() {
+    const text = fullText || document.getElementById('directText').value.trim();
+    if (!text) { setStatus('No text to download', 'err'); return; }
+
+    setStatus('Preparing download...', 'info');
+
+    try {
+        const res = await fetch(SERVER + '/download_braille', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text }),
+        });
+        
+        if (!res.ok) throw new Error('Download failed');
+        
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (selectedFile ? selectedFile.name.replace(/\.[^/.]+$/, "") : "converted") + "_braille.txt";
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        setStatus('Download started', 'ok');
+    } catch (e) {
+        setStatus('Download failed — check server', 'err');
     }
 }
 

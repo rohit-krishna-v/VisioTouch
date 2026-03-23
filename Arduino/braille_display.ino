@@ -13,7 +13,8 @@ const int PIN_UP   = 90;   // servo angle when dot is raised
 const int PIN_DOWN = 0;    // servo angle when dot is lowered
 const int RESET_DELAY = 200;  // ms to lower all pins before next char
 
-String inputBuffer = "";
+String btBuffer = "";
+String serialBuffer = "";
 
 void setup() {
   Serial.begin(9600);
@@ -48,13 +49,13 @@ void loop() {
   while (BT.available()) {
     char c = BT.read();
     if (c == '\n') {
-      inputBuffer.trim();
-      if (inputBuffer.length() == 6) {
-        displayPattern(inputBuffer);
+      btBuffer.trim();
+      if (btBuffer.length() == 6) {
+        displayPattern(btBuffer);
       }
-      inputBuffer = "";
+      btBuffer = "";
     } else {
-      inputBuffer += c;
+      btBuffer += c;
     }
   }
 
@@ -62,13 +63,13 @@ void loop() {
   while (Serial.available()) {
     char c = Serial.read();
     if (c == '\n') {
-      inputBuffer.trim();
-      if (inputBuffer.length() == 6) {
-        displayPattern(inputBuffer);
+      serialBuffer.trim();
+      if (serialBuffer.length() == 6) {
+        displayPattern(serialBuffer);
       }
-      inputBuffer = "";
+      serialBuffer = "";
     } else {
-      inputBuffer += c;
+      serialBuffer += c;
     }
   }
 }
