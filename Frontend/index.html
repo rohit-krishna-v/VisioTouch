@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Smart Braille</title>
+        <style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+     background:#0c0c14;color:#fff;min-height:100vh;padding-bottom:40px}
+
+header{background:#13131e;border-bottom:1px solid #1e1e2e;
+       padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:18px;font-weight:600;letter-spacing:-0.5px}
+.logo span{color:#7f77dd}
+.hw-badge{font-size:11px;padding:3px 10px;border-radius:12px;
+          border:1px solid #2a3a2a;color:#22c55e;background:#0a1a0a}
+
+.page{padding:16px;display:flex;flex-direction:column;gap:14px}
+
+.card{background:#13131e;border:1px solid #1e1e2e;border-radius:16px;padding:16px}
+.card-title{font-size:11px;font-weight:600;color:#444;
+            text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+
+.upload-zone{border:2px dashed #2a2a40;border-radius:12px;padding:28px 16px;
+             text-align:center;cursor:pointer;transition:border-color .2s}
+.upload-zone:hover{border-color:#534AB7}
+.upload-zone input{display:none}
+.upload-icon{width:40px;height:40px;background:#1e1e30;border-radius:10px;
+             display:flex;align-items:center;justify-content:center;
+             margin:0 auto 10px;font-size:20px}
+.upload-zone p{font-size:13px;color:#666;margin-bottom:4px}
+.upload-fname{font-size:12px;color:#7f77dd;font-weight:500;min-height:18px}
+
+.tinput{width:100%;padding:11px 14px;background:#0e0e18;border:1px solid #2a2a3a;
+        border-radius:10px;font-size:14px;color:#fff;outline:none;
+        resize:none;font-family:inherit;transition:border-color .2s}
+.tinput:focus{border-color:#534AB7}
+
+.btn{display:block;width:100%;padding:13px;border:none;border-radius:12px;
+     font-size:15px;font-weight:600;cursor:pointer;margin-bottom:8px;
+     transition:opacity .15s;font-family:inherit}
+.btn:active{opacity:.8}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-primary{background:#534AB7;color:#fff}
+.btn-secondary{background:#1a2a1a;color:#5dca90;border:1px solid #2a4a2a}
+.btn-voice{background:#1a1a2a;color:#7f77dd;border:1px solid #2a2a4a}
+
+.status{font-size:12px;text-align:center;padding:6px 0;
+        min-height:22px;transition:color .2s}
+.ok  {color:#22c55e}
+.err {color:#e05a5a}
+.info{color:#7f77dd}
+
+/* ── Braille display ─────────────────────────────── */
+.info-strip{display:flex;gap:8px;margin-bottom:12px}
+.ic{flex:1;background:#0e0e18;border-radius:8px;padding:8px 10px}
+.il{font-size:10px;color:#444;margin-bottom:2px}
+.iv{font-size:14px;font-weight:500;color:#ccc}
+.iv.mono{font-family:monospace;font-size:11px;word-break:break-all}
+
+.row-toggle{display:flex;gap:8px;margin-bottom:10px}
+.rtbtn{flex:1;padding:8px;border-radius:8px;border:1px solid #2a2a3a;
+       background:#0e0e18;color:#555;font-size:12px;cursor:pointer;
+       text-align:center;transition:all .15s}
+.rtbtn.sel{background:#1e1a3a;border-color:#534AB7;color:#9990dd}
+
+.display-box{background:#0a0a12;border-radius:10px;padding:10px;overflow:hidden}
+.b-row{display:flex;gap:5px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.b-row::-webkit-scrollbar{display:none}
+.b-row.wrap-row{flex-wrap:wrap;overflow-x:hidden}
+.bcell{display:flex;flex-direction:column;align-items:center;gap:2px;
+       flex-shrink:0;padding:4px 3px;border-radius:5px;
+       border:1px solid transparent;cursor:pointer;transition:border-color .15s}
+.bcell.cur{border-color:#534AB7;background:#1a1530}
+.dot-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.dot{width:8px;height:8px;border-radius:50%;
+     background:#1a1a28;border:1px solid #222;transition:all .2s}
+.dot.up{background:#7f77dd;border-color:#534AB7}
+.clabel{font-size:7px;color:#333;text-align:center;
+        min-height:9px;line-height:9px}
+
+.nav-row{display:flex;gap:6px;justify-content:center;
+         padding-top:10px;flex-wrap:wrap}
+.nb{padding:7px 12px;border-radius:8px;border:1px solid #2a2a3a;
+    background:#0e0e18;color:#666;font-size:12px;cursor:pointer}
+.nb.play{background:#1e1a3a;border-color:#534AB7;color:#9990dd}
+.nb:active{opacity:.75}
+
+.speed-row{display:flex;align-items:center;gap:10px;margin-top:10px}
+.slabel{font-size:12px;color:#555;white-space:nowrap}
+input[type=range]{flex:1;accent-color:#534AB7}
+
+.legend{display:flex;gap:12px;flex-wrap:wrap;
+        font-size:11px;color:#555;margin-top:10px}
+.ld{width:8px;height:8px;border-radius:50%;
+    display:inline-block;margin-right:3px;vertical-align:middle}
+
+.text-preview{font-size:13px;color:#888;line-height:1.7;
+              max-height:100px;overflow-y:auto}
+.ip-note{font-size:11px;color:#333;text-align:center;padding:4px 0}
+</style>
+    </head>
+    <body>
+
+        <header>
+            <div class="logo">⠃ Smart<span>Braille</span></div>
+            <div class="hw-badge" id="hwBadge">Checking...</div>
+        </header>
+
+        <div class="page">
+
+            <!-- Upload -->
+            <div class="card">
+                <p class="card-title">Upload document</p>
+                <div class="upload-zone"
+                    onclick="document.getElementById('fileIn').click()"
+                    ondragover="event.preventDefault();this.classList.add('drag')"
+                    ondragleave="this.classList.remove('drag')"
+                    ondrop="onDrop(event)">
+                    <div class="upload-icon">📄</div>
+                    <p>Tap to upload PDF or TXT</p>
+                    <div class="upload-fname" id="fname">No file selected</div>
+                    <input type="file" id="fileIn" accept=".pdf,.txt"
+                        onchange="onFile(this)">
+                </div>
+                <br>
+                <button class="btn btn-primary" id="uploadBtn"
+                    onclick="uploadFile()" disabled>
+                    Upload &amp; Convert
+                </button>
+            </div>
+
+            <!-- Direct text -->
+            <div class="card">
+                <p class="card-title">Or type / paste text</p>
+                <textarea class="tinput" id="directText" rows="3"
+                    placeholder="Type anything — letters, CAPITALS, numbers like 2024, punctuation like !@#...">
+Hello World! Room 101: Temperature is 36.6C. Call 9845-012345 now.</textarea>
+                <br><br>
+                <button class="btn btn-primary" onclick="convertText()">
+                    Convert to Braille
+                </button>
+            </div>
+
+            <!-- Actions -->
+            <div class="card">
+                <p class="card-title">Actions</p>
+                <button class="btn btn-secondary" id="summarizeBtn"
+                    onclick="summarize()" disabled>✦ AI Summarize</button>
+                <button class="btn btn-voice" id="speakBtn"
+                    onclick="speak()" disabled>♪ Read Aloud</button>
+                <p class="status" id="status"></p>
+            </div>
+
+            <!-- Braille display (hidden until data arrives) -->
+            <div class="card" id="displayCard" style="display:none">
+                <p class="card-title">Braille output — 60 cells</p>
+
+                <div class="info-strip">
+                    <div class="ic"><div class="il">Character</div>
+                        <div class="iv" id="iChar">—</div></div>
+                    <div class="ic"><div class="il">Position</div>
+                        <div class="iv" id="iPos">—</div></div>
+                    <div class="ic"><div class="il">Pattern</div>
+                        <div class="iv mono" id="iPat">——</div></div>
+                </div>
+
+                <div class="row-toggle">
+                    <div class="rtbtn sel" id="r1" onclick="setRow(1)">Single
+                        row</div>
+                    <div class="rtbtn" id="r2" onclick="setRow(2)">Double
+                        row</div>
+                </div>
+
+                <div class="display-box">
+                    <div id="displayWrap"></div>
+                </div>
+
+                <div class="nav-row">
+                    <button class="nb" onclick="wPrev()">⟸ Word</button>
+                    <button class="nb" onclick="cPrev()">← Char</button>
+                    <button class="nb play" id="playBtn"
+                        onclick="togglePlay()">▶ Play</button>
+                    <button class="nb" onclick="cNext()">Char →</button>
+                    <button class="nb" onclick="wNext()">Word ⟹</button>
+                </div>
+
+                <div class="speed-row">
+                    <span class="slabel">Speed</span>
+                    <input type="range" min="1" max="10" value="5" step="1"
+                        id="speedR" oninput="setSpeed(this.value)">
+                    <span class="slabel" id="speedV">5</span>
+                </div>
+
+                <div class="legend">
+                    <span><span class="ld"
+                            style="background:#ccc"></span>letter</span>
+                    <span><span class="ld"
+                            style="background:#1d9e75"></span>number</span>
+                    <span><span class="ld"
+                            style="background:#d85a30"></span>punctuation</span>
+                    <span><span class="ld"
+                            style="background:#534AB7"></span>indicator</span>
+                    <span><span class="ld"
+                            style="background:#333"></span>space</span>
+                </div>
+            </div>
+
+            <!-- Extracted text preview -->
+            <div class="card" id="textCard" style="display:none">
+                <p class="card-title">Extracted text</p>
+                <p class="text-preview" id="textOut"></p>
+            </div>
+
+            <p class="ip-note">
+                Same WiFi as laptop &nbsp;·&nbsp; Open
+                <b>http://YOUR-LAPTOP-IP:5000/app</b>
+            </p>
+
+        </div>
+
+        <script>
+// ─────────────────────────────────────────────────────────────────
+//  IMPORTANT: No Braille conversion here.
+//  All encoding is done by the Python backend.
+//  This file only:
+//    1. Sends text/files to the backend
+//    2. Receives token arrays from the backend
+//    3. Renders the dot cells from those tokens
+// ─────────────────────────────────────────────────────────────────
+
+const SERVER = 'http://192.168.31.78:5000'; // ← change to your laptop IP
+
+// ── State ─────────────────────────────────────────────────────────
+let tokens     = [];   // [{char, pattern, label, type}, ...]
+let cur        = 0;
+let rowMode    = 1;
+let playing    = false;
+let playTimer  = null;
+let playSpeed  = 700;
+let selectedFile = null;
+let fullText   = '';
+
+// Dot rendering order: col1-top, col2-top, col1-mid, col2-mid, col1-bot, col2-bot
+// Maps to pattern index [0,3,1,4,2,5]
+const DOT_ORDER = [0, 3, 1, 4, 2, 5];
+
+// Colour per token type (purely visual, no logic)
+const TYPE_COLOR = {
+  letter      : '#666',
+  capital     : '#aaa',
+  cap_indicator: '#534AB7',
+  num_indicator: '#854F0B',
+  number      : '#085041',
+  punct       : '#993C1D',
+  space       : 'transparent',
+};
+
+// ── Display rendering ─────────────────────────────────────────────
+function buildDisplay() {
+  const wrap = document.getElementById('displayWrap');
+  wrap.innerHTML = '';
+  if (!tokens.length) return;
+
+  if (rowMode === 1) {
+    const row = makeRow(tokens, 0);
+    wrap.appendChild(row);
+  } else {
+    const row1 = makeRow(tokens.slice(0, 30), 0);
+    const row2 = makeRow(tokens.slice(30),    30);
+    row1.style.marginBottom = '6px';
+    row1.classList.add('wrap-row');
+    row2.classList.add('wrap-row');
+    wrap.appendChild(row1);
+    wrap.appendChild(row2);
+  }
+
+  updateInfo();
+  scrollToCur();
+}
+
+function makeRow(toks, offset) {
+  const row = document.createElement('div');
+  row.className = 'b-row';
+  toks.forEach((tok, i) => row.appendChild(makeCell(tok, offset + i)));
+  return row;
+}
+
+function makeCell(tok, idx) {
+  const cell = document.createElement('div');
+  cell.className = 'bcell' + (idx === cur ? ' cur' : '');
+  cell.id = 'cell' + idx;
+  cell.onclick = () => { cur = idx; buildDisplay(); };
+
+  // Dot grid — pattern comes from backend, no JS encoding here
+  const dg = document.createElement('div');
+  dg.className = 'dot-grid';
+  DOT_ORDER.forEach(pos => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (tok.pattern[pos] === '1' ? ' up' : '');
+    dg.appendChild(d);
+  });
+
+  // Character label
+  const lbl = document.createElement('div');
+  lbl.className = 'clabel';
+  lbl.style.color = TYPE_COLOR[tok.type] || '#555';
+  lbl.textContent = tok.label || '';
+
+  cell.appendChild(dg);
+  cell.appendChild(lbl);
+  return cell;
+}
+
+function updateInfo() {
+  const tok = tokens[cur] || {};
+  document.getElementById('iChar').textContent =
+    tok.char === ' ' ? '[space]' : (tok.char || '—');
+  document.getElementById('iPos').textContent =
+    tokens.length ? (cur + 1) + ' / ' + tokens.length : '—';
+  document.getElementById('iPat').textContent =
+    tok.pattern || '——';
+}
+
+function scrollToCur() {
+  const el = document.getElementById('cell' + cur);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+}
+
+// ── Navigation ────────────────────────────────────────────────────
+function cNext() { if (cur < tokens.length - 1) { cur++; buildDisplay(); } }
+function cPrev() { if (cur > 0)                 { cur--; buildDisplay(); } }
+
+function wNext() {
+  let i = cur + 1;
+  while (i < tokens.length && tokens[i].type !== 'space') i++;
+  while (i < tokens.length && tokens[i].type === 'space') i++;
+  cur = Math.min(i, tokens.length - 1);
+  buildDisplay();
+}
+
+function wPrev() {
+  let i = cur - 1;
+  while (i > 0 && tokens[i].type === 'space') i--;
+  while (i > 0 && tokens[i - 1].type !== 'space') i--;
+  cur = Math.max(i, 0);
+  buildDisplay();
+}
+
+function setRow(m) {
+  rowMode = m;
+  document.getElementById('r1').className = 'rtbtn' + (m === 1 ? ' sel' : '');
+  document.getElementById('r2').className = 'rtbtn' + (m === 2 ? ' sel' : '');
+  buildDisplay();
+}
+
+function togglePlay() {
+  playing = !playing;
+  document.getElementById('playBtn').textContent = playing ? '⏸ Pause' : '▶ Play';
+  if (playing) {
+    playTimer = setInterval(() => {
+      if (cur < tokens.length - 1) { cur++; buildDisplay(); }
+      else {
+        playing = false;
+        clearInterval(playTimer);
+        document.getElementById('playBtn').textContent = '▶ Play';
+      }
+    }, playSpeed);
+  } else {
+    clearInterval(playTimer);
+  }
+}
+
+function setSpeed(v) {
+  playSpeed = 1100 - v * 100;
+  document.getElementById('speedV').textContent = v;
+  if (playing) {
+    clearInterval(playTimer);
+    playTimer = setInterval(() => {
+      if (cur < tokens.length - 1) { cur++; buildDisplay(); }
+      else { playing = false; clearInterval(playTimer); }
+    }, playSpeed);
+  }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────
+function setStatus(msg, type = '') {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status ' + type;
+}
+
+function showDisplay(data) {
+  // Receive token array from backend, store, render
+  tokens = data.tokens || [];
+  cur    = 0;
+
+  document.getElementById('displayCard').style.display = 'block';
+  document.getElementById('summarizeBtn').disabled = false;
+  document.getElementById('speakBtn').disabled = false;
+
+  if (data.full_text) {
+    fullText = data.full_text;
+    document.getElementById('textOut').textContent = data.full_text;
+    document.getElementById('textCard').style.display = 'block';
+  }
+
+  buildDisplay();
+}
+
+// ── File handling ─────────────────────────────────────────────────
+function onFile(input) {
+  selectedFile = input.files[0];
+  document.getElementById('fname').textContent = selectedFile.name;
+  document.getElementById('uploadBtn').disabled = false;
+  setStatus('File ready: ' + selectedFile.name, 'ok');
+}
+
+function onDrop(e) {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if (f) {
+    selectedFile = f;
+    document.getElementById('fname').textContent = f.name;
+    document.getElementById('uploadBtn').disabled = false;
+  }
+}
+
+// ── API calls — ALL conversion done server-side ───────────────────
+
+async function convertText() {
+  const text = document.getElementById('directText').value.trim();
+  if (!text) { setStatus('Please enter some text', 'err'); return; }
+
+  setStatus('Sending to backend for conversion...', 'info');
+
+  try {
+    const res  = await fetch(SERVER + '/convert', {
+      method : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body   : JSON.stringify({ text }),
+    });
+    const data = await res.json();
+
+    if (data.error) { setStatus(data.error, 'err'); return; }
+
+    showDisplay(data);
+    setStatus(
+      'Converted by Python backend — ' +
+      data.displayed + ' cells shown (of ' + data.total_chars + ' total)',
+      'ok'
+    );
+
+  } catch (e) {
+    // No client-side fallback — show a clear error instead
+    setStatus(
+      'Cannot reach backend at ' + SERVER +
+      ' — make sure Python server is running on the same WiFi.',
+      'err'
+    );
+  }
+}
+
+async function uploadFile() {
+  if (!selectedFile) { setStatus('No file selected', 'err'); return; }
+
+  setStatus('Uploading to backend...', 'info');
+  const form = new FormData();
+  form.append('file', selectedFile);
+
+  try {
+    const res  = await fetch(SERVER + '/upload', { method: 'POST', body: form });
+    const data = await res.json();
+
+    if (data.error) { setStatus(data.error, 'err'); return; }
+
+    showDisplay(data);
+    setStatus(
+      'Backend processed file — ' +
+      data.displayed + ' of ' + data.total_chars + ' cells shown',
+      'ok'
+    );
+
+  } catch (e) {
+    setStatus('Upload failed — check server and WiFi', 'err');
+  }
+}
+
+async function summarize() {
+  const text = fullText || document.getElementById('directText').value.trim();
+  if (!text) { setStatus('No text to summarize', 'err'); return; }
+
+  setStatus('Summarizing on backend...', 'info');
+
+  try {
+    const res  = await fetch(SERVER + '/summarize', {
+      method : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body   : JSON.stringify({ text }),
+    });
+    const data = await res.json();
+
+    if (data.error) { setStatus(data.error, 'err'); return; }
+
+    // Update the text preview to show the summary
+    document.getElementById('textOut').textContent = 'Summary: ' + data.summary;
+    document.getElementById('textCard').style.display = 'block';
+
+    tokens = data.tokens || [];
+    cur    = 0;
+    buildDisplay();
+    setStatus('Summary converted by Python backend', 'ok');
+
+  } catch (e) {
+    setStatus('Summarize failed — check server', 'err');
+  }
+}
+
+async function speak() {
+  const text = (
+    document.getElementById('textOut').textContent ||
+    document.getElementById('directText').value
+  ).substring(0, 500);
+
+  setStatus('Sending to backend TTS...', 'info');
+
+  try {
+    await fetch(SERVER + '/speak', {
+      method : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body   : JSON.stringify({ text }),
+    });
+    setTimeout(() => setStatus('Done speaking', 'ok'), 2500);
+  } catch (e) {
+    setStatus('Speak failed — check server', 'err');
+  }
+}
+
+// ── Hardware status check ─────────────────────────────────────────
+async function checkStatus() {
+  try {
+    const res  = await fetch(SERVER + '/status', {
+      signal: AbortSignal.timeout(3000),
+    });
+    const data = await res.json();
+    const badge = document.getElementById('hwBadge');
+    if (data.arduino_connected) {
+      badge.textContent    = 'Arduino connected';
+      badge.style.color    = '#22c55e';
+      badge.style.borderColor = '#2a4a2a';
+    } else {
+      badge.textContent    = 'Software mode';
+      badge.style.color    = '#7f77dd';
+      badge.style.borderColor = '#2a2a4a';
+    }
+  } catch {
+    const badge = document.getElementById('hwBadge');
+    badge.textContent = 'Server offline';
+    badge.style.color = '#e05a5a';
+  }
+}
+
+checkStatus();
+</script>
+    </body>
+</html>
